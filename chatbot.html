@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Farm Chatbot with Voice</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: url("https://images.unsplash.com/photo-1500937386664-56d1dfef3854") no-repeat center center fixed;
+      background-size: cover;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .chat-container {
+      width: 90%;
+      max-width: 420px;
+      height: 80vh;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 15px;
+      box-shadow: 0 4px 25px rgba(0,0,0,0.3);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .logo {
+      text-align: center;
+      padding: 10px;
+      background: #f5f5f5;
+    }
+    .logo img {
+      max-width: 120px;
+      border-radius: 50%;
+    }
+    .chat-box {
+      flex: 1;
+      padding: 15px;
+      overflow-y: auto;
+    }
+    .message {
+      margin: 8px 0;
+      padding: 10px 15px;
+      border-radius: 20px;
+      max-width: 80%;
+      line-height: 1.4;
+      word-wrap: break-word;
+    }
+    .bot {
+      background: #e0e0e0;
+      align-self: flex-start;
+    }
+    .user {
+      background: #4CAF50;
+      color: white;
+      align-self: flex-end;
+    }
+    .input-box {
+      display: flex;
+      padding: 10px;
+      border-top: 1px solid #ddd;
+      background: white;
+    }
+    .input-box input, .input-box select {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 20px;
+      outline: none;
+    }
+    .input-box button {
+      margin-left: 10px;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 20px;
+      background: #4CAF50;
+      color: white;
+      cursor: pointer;
+    }
+    .input-box button:hover {
+      background: #45a049;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-content {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      max-width: 300px;
+      text-align: center;
+    }
+    .modal-content button {
+      display: block;
+      margin: 6px auto;
+      padding: 8px 12px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .modal-content button:hover {
+      background: #388e3c;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="chat-container">
+    <!-- Logo centered at top -->
+    <div class="logo">
+      <!-- ✅ Updated logo with direct image link -->
+      <img src="https://i.ibb.co/7xYqNgSV/logo.png" alt="Logo">
+    </div>
+
+    <div class="chat-box" id="chatBox">
+      <div class="message bot">🌐 Please select a language / कृपया भाषा चुनें:</div>
+    </div>
+    <div class="input-box">
+      <select id="languageSelect">
+        <option value="en">English</option>
+        <option value="hi">हिंदी</option>
+      </select>
+      <button onclick="startChat()">OK</button>
+    </div>
+  </div>
+
+  <!-- Soil Type Popup -->
+  <div id="soilModal" class="modal">
+    <div class="modal-content" id="soilOptions">
+      <h3>Select Soil Type / मिट्टी चुनें</h3>
+    </div>
+  </div>
+
+  <script>
+    const questions = {
+      en: [
+        "What is your State?",
+        "What is your Soil Type?",
+        "Enter Temperature (°C):",
+        "Enter Annual Rainfall (mm):",
+        "Enter your Budget (₹):"
+      ],
+      hi: [
+        "आपका राज्य कौन सा है?",
+        "आपकी मिट्टी का प्रकार क्या है?",
+        "तापमान दर्ज करें (°C):",
+        "वार्षिक वर्षा दर्ज करें (मिमी):",
+        "अपना बजट दर्ज करें (₹):"
+      ]
+    };
+
+    const soilTypes = [
+      { en: "Loamy", hi: "दोमट मिट्टी" },
+      { en: "Black", hi: "काली मिट्टी" },
+      { en: "Alluvial", hi: "जलोढ़ मिट्टी" },
+      { en: "Sandy", hi: "बालू मिट्टी" },
+      { en: "Clayey", hi: "चिकनी मिट्टी" }
+    ];
+
+    let answers = {};
+    let step = 0;
+    let lang = "en";
+
+    const crops = [
+      { name:"Rice", soil:"loamy", temp:[20,30], rain:[600,1200], budget:20000, fert:"Groshakti, Navratna", def:"Nitrogen, Phosphorus, Potassium" },
+      { name:"Wheat", soil:"alluvial", temp:[21,27], rain:[400,700], budget:10000, fert:"IFFCO, Groshakti", def:"Nitrogen, Zinc" },
+      { name:"Cotton", soil:"black", temp:[18,27], rain:[500,1000], budget:15000, fert:"Bhagyodaya, Mehin Total Special", def:"Nitrogen, Potassium, Boron" },
+      { name:"Sugarcane", soil:"alluvial", temp:[24,30], rain:[1000,5000], budget:12000, fert:"Mahadhan, Wonder Cane", def:"Nitrogen, Phosphorus" },
+      { name:"Peas", soil:"clayey", temp:[10,25], rain:[40,5000], budget:30000, fert:"MAIDC, Tata Chemicals", def:"Phosphorus, Potassium" },
+      { name:"Jowar", soil:"sandy", temp:[25,35], rain:[400,1000], budget:8000, fert:"Urea, DAP", def:"Nitrogen, Phosphorus" },
+      { name:"Maize", soil:"loamy", temp:[18,27], rain:[500,800], budget:10000, fert:"Urea, DAP", def:"Nitrogen, Zinc" },
+      { name:"Groundnut", soil:"sandy", temp:[20,30], rain:[500,1000], budget:8000, fert:"Gypsum, Super Phosphate", def:"Calcium, Boron" }
+    ];
+
+    // ---------- Voice Functions ----------
+    function speak(text, langCode="en-US") {
+      const msg = new SpeechSynthesisUtterance(text);
+      msg.lang = lang === "hi" ? "hi-IN" : langCode;
+      window.speechSynthesis.speak(msg);
+    }
+
+    function listen(callback) {
+      const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+      recognition.lang = lang === "hi" ? "hi-IN" : "en-US";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        callback(transcript);
+      };
+
+      recognition.onerror = (event) => {
+        console.error("Speech recognition error:", event.error);
+        speak(lang === "en" ? "Sorry, I didn't catch that. Please try again." : "क्षमा करें, मैं समझ नहीं पाया। कृपया फिर से बोलें।");
+      };
+
+      recognition.start();
+    }
+
+    // ---------- Core Chat Flow ----------
+    function recommendCrops(temp, soil, budget, rainfall) {
+      let matches = [];
+      crops.forEach(crop => {
+        if (
+          soil === crop.soil &&
+          temp >= crop.temp[0] && temp <= crop.temp[1] &&
+          rainfall >= crop.rain[0] && rainfall <= crop.rain[1] &&
+          budget >= crop.budget
+        ) {
+          matches.push(`✅ ${crop.name}\nFertilizers: ${crop.fert}\nDeficient Nutrients: ${crop.def}`);
+        }
+      });
+      if (matches.length === 0) return ["⚠ No exact crop match found. Please adjust parameters."];
+      return matches;
+    }
+
+    function startChat() {
+      lang = document.getElementById("languageSelect").value;
+      let chatBox = document.getElementById("chatBox");
+      chatBox.innerHTML = `<div class="message bot">👋 ${lang === "en" ? "Hi! Let's collect some farm details." : "नमस्ते! चलिए कुछ खेती की जानकारी एकत्रित करते हैं।"}<br>${questions[lang][0]}</div>`;
+      
+      // Voice
+      speak(questions[lang][0]);
+
+      document.querySelector(".input-box").innerHTML = `
+        <input type="text" id="userInput" placeholder="${lang === "en" ? "Type or speak your answer..." : "अपना उत्तर लिखें या बोलें..."}" />
+        <button onclick="sendMessage()">${lang === "en" ? "Send" : "भेजें"}</button>
+        <button onclick="listen(sendMessage)">🎤</button>
+      `;
+    }
+
+    function sendMessage(userText = null) {
+      let inputField = document.getElementById("userInput");
+      let chatBox = document.getElementById("chatBox");
+      let text = userText || (inputField ? inputField.value.trim() : "");
+      if (text === "" && step !== 1) return;
+
+      let userMsg = document.createElement("div");
+      userMsg.className = "message user";
+      if (step === 1) userMsg.textContent = answers.soil;
+      else userMsg.textContent = text;
+      chatBox.appendChild(userMsg);
+
+      switch(step) {
+        case 0: answers.state = text; break;
+        case 1: break;
+        case 2: answers.temperature = parseFloat(text) || 0; break;
+        case 3: answers.rainfall = parseFloat(text) || 0; break;
+        case 4: answers.budget = parseFloat(text) || 0; break;
+      }
+
+      step++;
+      if (inputField) inputField.value = "";
+
+      setTimeout(() => {
+        let botMsg = document.createElement("div");
+        botMsg.className = "message bot";
+
+        if (step < questions[lang].length) {
+          botMsg.textContent = questions[lang][step];
+          chatBox.appendChild(botMsg);
+          chatBox.scrollTop = chatBox.scrollHeight;
+
+          // Speak next question
+          speak(questions[lang][step]);
+
+          if (step === 1) showSoilPopup();
+        } else {
+          let cropRecs = recommendCrops(answers.temperature, answers.soil.toLowerCase(), answers.budget, answers.rainfall);
+
+          botMsg.innerHTML = `
+            ✅ <b>Farm Report</b><br>
+            <b>State:</b> ${answers.state}<br>
+            <b>Soil Type:</b> ${answers.soil}<br>
+            <b>Temperature:</b> ${answers.temperature} °C<br>
+            <b>Annual Rainfall:</b> ${answers.rainfall} mm<br>
+            <b>Budget:</b> ₹${answers.budget}<br><br>
+            🌾 <b>Crop Recommendations:</b><br>${cropRecs.join("<br><br>")}
+          `;
+          document.querySelector(".input-box").style.display = "none";
+          chatBox.appendChild(botMsg);
+          chatBox.scrollTop = chatBox.scrollHeight;
+
+          // Voice read recommendations
+          speak("Farm Report. Recommended crops are:");
+          cropRecs.forEach(c => speak(c));
+        }
+      }, 500);
+    }
+
+    function showSoilPopup() {
+      let modal = document.getElementById("soilModal");
+      let optionsDiv = document.getElementById("soilOptions");
+      optionsDiv.innerHTML = "<h3>Select Soil Type / मिट्टी चुनें</h3>";
+      soilTypes.forEach(type => {
+        let btn = document.createElement("button");
+        btn.textContent = `${type.en} / ${type.hi}`;
+        btn.onclick = () => {
+          answers.soil = type.en;
+          modal.style.display = "none";
+          sendMessage();
+        };
+        optionsDiv.appendChild(btn);
+      });
+      modal.style.display = "flex";
+    }
+  </script>
+</body>
+</html>
